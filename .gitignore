@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.env
+**/coverage/
+.vs/
+*.user
+*.suo
+**/appsettings.json
+# Local configuration and test artifacts
+**/appsettings.Development.json
+**/TestResults/
+**/screenshots/
