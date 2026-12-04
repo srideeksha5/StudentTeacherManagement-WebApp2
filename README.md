@@ -109,5 +109,4 @@ The Selenium suite covers four required flows: registration/login, teacher creat
 
 The seeded demonstration users use a deliberately unusable placeholder password hash and are not login accounts. Register real test users through the application for interactive testing.
 
-## Important separation note
-WebApp2 and WebApp3 are separate project copies. Keep their connection strings pointed at different database names and use separate Git repositories/branches as required by your assignment. No WebApp3 files or database are modified by this WebApp2 package.
+
