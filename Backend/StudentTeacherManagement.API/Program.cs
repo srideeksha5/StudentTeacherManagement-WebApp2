@@ -10,6 +10,7 @@ using StudentTeacherManagement.API.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -48,6 +49,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IPasswordService, PasswordService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IRecordRepository, RecordRepository>();
 builder.Services.AddScoped<IRecordService, RecordService>();
 
 builder.Services.AddCors(options =>
@@ -60,8 +62,9 @@ builder.Services.AddCors(options =>
 
 var jwt = builder.Configuration.GetSection("Jwt");
 
-var key = jwt["Key"]
-    ?? throw new InvalidOperationException("Jwt:Key is not configured.");
+var key = jwt["Key"];
+if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32)
+    throw new InvalidOperationException("Configure Jwt:Key with at least 32 bytes using User Secrets or environment variables.");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -93,6 +96,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
 app.UseCors("Frontend");

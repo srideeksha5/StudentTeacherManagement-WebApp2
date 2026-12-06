@@ -40,7 +40,7 @@ public class TokenService(IConfiguration configuration) : ITokenService
     public AuthResponse Create(UserEntity user)
     {
         var section = configuration.GetSection("Jwt");
-        var expiry = DateTime.UtcNow.AddHours(2);
+        var expiry = DateTime.UtcNow.AddMinutes(section.GetValue<int?>("ExpirationMinutes") ?? 120);
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(section["Key"]!));
 
@@ -127,94 +127,27 @@ public interface IRecordService
     Task<bool> Delete(int id);
 }
 
-public class RecordService(AppDbContext db) : IRecordService
+public class RecordService(IRecordRepository repository) : IRecordService
 {
-    public async Task<List<RecordResponse>> GetAll() =>
-        await db.Records
-            .Include(x => x.CreatedByUser)
-            .OrderByDescending(x => x.CreatedAtUtc)
-            .Select(x => new RecordResponse(
-                x.RecordId,
-                x.Title,
-                x.Description,
-                x.CreatedAtUtc,
-                x.UpdatedAtUtc,
-                x.CreatedByUser!.Name))
-            .ToListAsync();
-
-    public async Task<RecordResponse?> Get(int id) =>
-        await db.Records
-            .Include(x => x.CreatedByUser)
-            .Where(x => x.RecordId == id)
-            .Select(x => new RecordResponse(
-                x.RecordId,
-                x.Title,
-                x.Description,
-                x.CreatedAtUtc,
-                x.UpdatedAtUtc,
-                x.CreatedByUser!.Name))
-            .SingleOrDefaultAsync();
-
-    public async Task<RecordResponse> Create(CreateRecordRequest r, int userId)
+    public Task<List<RecordResponse>> GetAll() => repository.GetAll();
+    public Task<RecordResponse?> Get(int id) => id > 0 ? repository.Get(id) : Task.FromResult<RecordResponse?>(null);
+    public Task<RecordResponse> Create(CreateRecordRequest request, int userId)
     {
-        var entity = new RecordEntity
-        {
-            Title = r.Title.Trim(),
-            Description = r.Description?.Trim(),
-            CreatedByUserId = userId,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        db.Records.Add(entity);
-        await db.SaveChangesAsync();
-
-        await db.Entry(entity)
-            .Reference(x => x.CreatedByUser)
-            .LoadAsync();
-
-        return new RecordResponse(
-            entity.RecordId,
-            entity.Title,
-            entity.Description,
-            entity.CreatedAtUtc,
-            entity.UpdatedAtUtc,
-            entity.CreatedByUser!.Name);
+        ArgumentNullException.ThrowIfNull(request);
+        Validate(request.Title, request.Description);
+        if (userId <= 0) throw new ArgumentOutOfRangeException(nameof(userId));
+        return repository.Create(request, userId);
     }
-
-    public async Task<RecordResponse?> Update(int id, UpdateRecordRequest r)
+    public Task<RecordResponse?> Update(int id, UpdateRecordRequest request)
     {
-        var entity = await db.Records
-            .Include(x => x.CreatedByUser)
-            .SingleOrDefaultAsync(x => x.RecordId == id);
-
-        if (entity is null)
-            return null;
-
-        entity.Title = r.Title.Trim();
-        entity.Description = r.Description?.Trim();
-        entity.UpdatedAtUtc = DateTime.UtcNow;
-
-        await db.SaveChangesAsync();
-
-        return new RecordResponse(
-            entity.RecordId,
-            entity.Title,
-            entity.Description,
-            entity.CreatedAtUtc,
-            entity.UpdatedAtUtc,
-            entity.CreatedByUser!.Name);
+        ArgumentNullException.ThrowIfNull(request);
+        Validate(request.Title, request.Description);
+        return id > 0 ? repository.Update(id, request) : Task.FromResult<RecordResponse?>(null);
     }
-
-    public async Task<bool> Delete(int id)
+    public Task<bool> Delete(int id) => id > 0 ? repository.Delete(id) : Task.FromResult(false);
+    private static void Validate(string title, string? description)
     {
-        var entity = await db.Records.FindAsync(id);
-
-        if (entity is null)
-            return false;
-
-        db.Records.Remove(entity);
-        await db.SaveChangesAsync();
-
-        return true;
+        if (string.IsNullOrWhiteSpace(title) || title.Trim().Length < 2 || title.Length > 160 || description?.Length > 2000)
+            throw new ArgumentException("Invalid record fields.");
     }
 }

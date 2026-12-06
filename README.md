@@ -110,3 +110,6 @@ The Selenium suite covers four required flows: registration/login, teacher creat
 The seeded demonstration users use a deliberately unusable placeholder password hash and are not login accounts. Register real test users through the application for interactive testing.
 
 
+
+
+See [updated local verification instructions](LOCAL_VERIFICATION.md).

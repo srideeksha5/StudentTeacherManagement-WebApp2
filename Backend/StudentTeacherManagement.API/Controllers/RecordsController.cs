@@ -13,10 +13,12 @@ public class RecordsController(IRecordService records) : ControllerBase {
     [HttpPost, Authorize(Roles="Teacher")]
     public async Task<IActionResult> Create(CreateRecordRequest request) {
         var id=int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        if (request is null || string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length < 2) return BadRequest();
         var item=await records.Create(request,id); return CreatedAtAction(nameof(Get),new {id=item.RecordId},item);
     }
     [HttpPut("{id:int}"), Authorize(Roles="Teacher")]
     public async Task<IActionResult> Update(int id,UpdateRecordRequest request) {
+        if (request is null || string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length < 2) return BadRequest();
         var item=await records.Update(id,request); return item is null ? NotFound(new {message="Record not found."}) : Ok(item);
     }
     [HttpDelete("{id:int}"), Authorize(Roles="Teacher")]

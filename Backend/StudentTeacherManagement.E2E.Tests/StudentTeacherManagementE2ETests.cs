@@ -40,27 +40,60 @@ public class StudentTeacherManagementE2ETests : IDisposable
     [Fact]
     public void Teacher_CanCreateUpdateAndDeleteRecord()
     {
-        Register("E2E Teacher", NewEmail(), "Teacher");
+        var email = NewEmail();
+        Register("E2E Teacher", email, "Teacher");
+        Logout();
+        Login(email);
+        Assert.NotNull(((IJavaScriptExecutor)driver).ExecuteScript("return localStorage.getItem('token')"));
+        var created = "Selenium created " + Guid.NewGuid().ToString("N");
+        var updated = "Selenium updated " + Guid.NewGuid().ToString("N");
         driver.FindElement(By.LinkText("Records")).Click();
         driver.FindElement(By.LinkText("+ Add record")).Click();
-        driver.FindElement(By.XPath("//label[contains(.,'Title')]/input")).SendKeys("Selenium created record");
+        driver.FindElement(By.XPath("//label[contains(.,'Title')]/input")).SendKeys(created);
         driver.FindElement(By.XPath("//label[contains(.,'Description')]/textarea")).SendKeys("Created by WebDriver");
         driver.ButtonText("Create record").Click();
-        wait.Until(d => d.PageSource.Contains("Selenium created record"));
+        wait.Until(d => d.PageSource.Contains(created));
         var record = wait.Until(d =>
-    d.FindElement(By.XPath("//article[contains(@class,'record')][.//h3[contains(text(),'Selenium created record')]]"))
+    d.FindElement(By.XPath($"//article[contains(@class,'record')][.//h3[contains(text(),'{created}')]]"))
 );
         record.ButtonText("Edit").Click();
-        var title = driver.FindElement(By.XPath("//label[contains(.,'Title')]/input"));
-        title.Clear(); title.SendKeys("Selenium updated record");
+
+        var titleLocator = By.XPath(
+            "//label[contains(.,'Title')]/input");
+
+        // Wait until the existing record has loaded.
+        var title = wait.Until(d =>
+        {
+            var input = d.FindElement(titleLocator);
+
+            return input.GetAttribute("value") == created
+                ? input
+                : null;
+        });
+
+        // Replace the existing title.
+        title.Click();
+        title.SendKeys(Keys.Control + "a");
+        title.SendKeys(Keys.Backspace);
+        title.SendKeys(updated);
+
+        // Verify the updated input before submitting.
+        Assert.Equal(updated, title.GetAttribute("value"));
+
         driver.ButtonText("Save changes").Click();
-        wait.Until(d => d.PageSource.Contains("Selenium updated record"));
+
+        // Wait for navigation back to the records page.
+        wait.Until(d => d.Url.TrimEnd('/') ==
+            $"{baseUrl.TrimEnd('/')}/records");
+
+        // Verify that the updated record is displayed.
+        wait.Until(d => d.PageSource.Contains(updated));
         var updatedRecord = wait.Until(d =>
-    d.FindElement(By.XPath("//article[contains(@class,'record')][.//h3[contains(text(),'Selenium updated record')]]"))
+    d.FindElement(By.XPath($"//article[contains(@class,'record')][.//h3[contains(text(),'{updated}')]]"))
 );
         updatedRecord.ButtonText("Delete").Click();
         driver.SwitchTo().Alert().Accept();
-        wait.Until(d => !d.PageSource.Contains("Selenium updated record"));
+        wait.Until(d => !d.PageSource.Contains(updated));
     }
 
     [Fact]
@@ -81,6 +114,9 @@ public class StudentTeacherManagementE2ETests : IDisposable
         Logout();
         Assert.Contains("Welcome back", wait.Until(d => d.FindElement(By.TagName("h1")).Text));
         Assert.Contains("/login", driver.Url);
+        Assert.Null(((IJavaScriptExecutor)driver).ExecuteScript("return localStorage.getItem('token')"));
+        driver.Navigate().GoToUrl($"{baseUrl}/records");
+        wait.Until(d => d.Url.Contains("/login"));
     }
 
     private void Register(string name, string email, string role)
